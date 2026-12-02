@@ -4,7 +4,7 @@
 
 | 功能 | 解决的问题 | 实现方式 |
 |---|---|---|
-| 子代理内置工具注入 | 子代理默认拿不到 `send_message_to_user` 等**内置工具**（内置工具只由主 Agent 显式注入），因此子代理无法主动发消息、`@` 群成员 | `@filter.on_llm_request()` 里幂等 patch `HandoffTool.agent.tools` |
+| 子代理内置工具注入 | 在 AstrBot 4.24.1 至 4.29.x 中，让指定子代理使用 `send_message_to_user` 等内置工具 | 按子代理名称配置工具 |
 | 插件显示名规范化 | 部分插件 `metadata.yaml` 没写 `display_name`，WebUI 里只能看到 `astrbot_plugin_xxx` | 启动及插件加载、重载后改写内存中的 `StarMetadata.display_name`，**不改动插件文件** |
 | 按插件网络代理 | 目标插件未提供代理配置，需要指定代理出口 | 根据请求调用来源，为 aiohttp、httpx、requests 应用代理规则 |
 
@@ -12,9 +12,13 @@
 
 把本目录放到 `data/plugins/astrbot_plugin_hook_toolkit`，重启 AstrBot（或在 WebUI 插件页重载）。
 
-要求 AstrBot `>= 4.14.0`（SubAgent 编排与 HandoffTool 在该版本引入）。
+支持 AstrBot `>=4.24.1,<4.31`。
 
 ## 功能一：让子代理继承内置工具
+
+AstrBot 4.30 使用原生子代理，插件中的 `subagent_tool_map` 仅在 4.30 之前生效。升级后，到 **配置文件 → AI → 能力 → 子代理 → 配置专用 Agent** 为子代理选择人格，由该人格决定工具范围。子代理只能使用主 Agent 当前可委派的工具。例如，`send_message_to_user` 取决于当前平台是否支持主动消息。参见 [AstrBot 子代理说明](https://docs.astrbot.app/use/subagent.html)。
+
+以下配置适用于 AstrBot 4.24.1 至 4.29.x。
 
 AstrBot 里 `send_message_to_user`、`get_group_message_history` 等属于 **builtin tools**：它们不在通用工具集 `get_full_tool_set()` 里，而是由主 Agent 在 `astr_main_agent.py` 中按平台能力逐条注入。子代理的工具集来自 `HandoffTool.agent.tools`，默认只包含插件/MCP 工具与运行时电脑工具，所以子代理**看不到也调不到** `send_message_to_user`。
 
@@ -86,5 +90,5 @@ AstrBot 里 `send_message_to_user`、`get_group_message_history` 等属于 **bui
 ## 已知限制
 
 - 依赖 AstrBot 内部结构（`HandoffTool.agent.tools`、`StarMetadata.display_name`、`FunctionToolExecutor._get_runtime_computer_tools`），核心大版本升级后可能需要跟进。
-- 子代理运行过程不触发 `on_agent_begin` / `on_using_llm_tool` / `on_llm_response` 等钩子：`_execute_handoff()` 调用 `tool_loop_agent()` 时未传 `agent_hooks`，因此这些事件只在主 Agent 触发。
+- 在 AstrBot 4.24.1 至 4.29.x，旧版子代理运行过程不触发 `on_agent_begin` / `on_using_llm_tool` / `on_llm_response` 等钩子：`_execute_handoff()` 调用 `tool_loop_agent()` 时未传 `agent_hooks`，因此这些事件只在主 Agent 触发。
 - 规范化只影响 WebUI 等读取 `StarMetadata.display_name` 的地方，不改变磁盘上的元数据。

@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
+from importlib.util import find_spec
 from typing import Any
 
 from astrbot.api import AstrBotConfig, logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.provider import ProviderRequest
 from astrbot.api.star import Context, Star
-from astrbot.core.agent.handoff import HandoffTool
-from astrbot.core.astr_agent_tool_exec import FunctionToolExecutor
 
 from .core.display_name import apply_display_names
-from .core.handoff_tools import inject_subagent_tools
 from .core.network_proxy import PluginProxyManager
 
 
@@ -24,9 +22,21 @@ class HookToolkitPlugin(Star):
         self.context = context
         self.config: AstrBotConfig = config
         self._proxy_manager = PluginProxyManager()
+        self._uses_legacy_subagents = (
+            find_spec("astrbot.core.astr_agent_tool_exec") is not None
+        )
 
     async def initialize(self) -> None:
-        """加载时规范化插件显示名并安装网络代理补丁。"""
+        """加载时规范化显示名、安装代理补丁并提示子代理配置迁移。"""
+        if (
+            not self._uses_legacy_subagents
+            and self._feature_enabled("enable_subagent_tools")
+            and self.config.get("subagent_tool_map")
+        ):
+            logger.info(
+                "Hook Toolkit：当前 AstrBot 使用原生子代理，已跳过旧版工具映射。"
+                "请在 AstrBot 的专用 Agent 人格中配置工具。"
+            )
         self._fix_display_names("initialize")
         if self._feature_enabled("enable_plugin_proxy"):
             self._proxy_manager.install(self.config.get("plugin_proxy_rules", []))
@@ -56,14 +66,20 @@ class HookToolkitPlugin(Star):
         event: AstrMessageEvent,
         req: ProviderRequest,
     ) -> None:
-        """Let subagents inherit selected builtin tools before each LLM request.
+        """在旧版 AstrBot 的模型请求中补充子代理内置工具。
 
         Args:
-            event: Current message event, used to resolve session config.
-            req: Provider request whose toolset holds the handoff tools.
+            event: 用于读取会话配置的当前消息事件。
+            req: 包含旧版子代理委派工具的模型请求。
         """
-        if not self._feature_enabled("enable_subagent_tools"):
+        if not self._uses_legacy_subagents or not self._feature_enabled(
+            "enable_subagent_tools"
+        ):
             return
+
+        from astrbot.core.agent.handoff import HandoffTool
+
+        from .core.handoff_tools import inject_subagent_tools
 
         toolset = req.func_tool
         if not toolset:
@@ -108,6 +124,8 @@ class HookToolkitPlugin(Star):
             Runtime computer-use tool instances; empty when the runtime is disabled
             or when resolution fails.
         """
+        from astrbot.core.astr_agent_tool_exec import FunctionToolExecutor
+
         try:
             config = self.context.get_config(umo=event.unified_msg_origin) or {}
             provider_settings = config.get("provider_settings") or {}

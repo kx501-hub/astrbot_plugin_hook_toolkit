@@ -47,14 +47,14 @@
     "description": "让子代理继承内置工具",
     "type": "bool",
     "default": true,
-    "hint": "开启后子代理能拿到内置工具；内置工具原生只注入给主 Agent。"
+    "hint": "适用于 AstrBot 4.24.1 至 4.29.x。AstrBot 4.30 请通过专用 Agent 的人格配置工具。"
   },
   "subagent_tool_map": {
     "description": "按子代理配置内置工具",
     "type": "dict",
     "items": {},
     "default": {},
-    "hint": "键为子代理名称，值为该子代理要注入的内置工具名（半角逗号分隔字符串）。常用：send_message_to_user，名称写错会记录警告并跳过。示例 {\"search_agent\": \"send_message_to_user\", \"weather\": \"send_message_to_user, get_group_message_history\"}"
+    "hint": "仅旧版子代理使用。键为子代理名称，值为该子代理要注入的内置工具名（半角逗号分隔字符串）。常用：send_message_to_user，名称写错会记录警告并跳过。示例 {\"search_agent\": \"send_message_to_user\", \"weather\": \"send_message_to_user, get_group_message_history\"}"
   },
   "enable_display_name_fix": {
     "description": "规范化插件显示名",
