@@ -12,7 +12,7 @@
 
 把本目录放到 `data/plugins/astrbot_plugin_hook_toolkit`，重启 AstrBot（或在 WebUI 插件页重载）。
 
-支持 AstrBot `>=4.24.1,<4.31`。
+最低要求为 AstrBot 4.24.1。
 
 ## 功能一：让子代理继承内置工具
 
