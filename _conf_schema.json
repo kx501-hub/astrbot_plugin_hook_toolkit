@@ -1,12 +1,14 @@
 {
   "enable_plugin_proxy": {
-    "description": "启用按插件网络代理",
+    "description": "为指定插件使用代理",
     "type": "bool",
     "default": true,
-    "hint": "按插件代理规则处理网络请求；规则列表为空时不启用网络补丁。修改后重载 Hook Toolkit。"
+    "hint": "只处理已添加规则的插件。修改代理设置后，请重载 Hook Toolkit。"
   },
   "plugin_proxy_rules": {
-    "description": "插件代理规则",
+    "description": "代理规则",
+    "condition": { "enable_plugin_proxy": true },
+    "hint": "每个插件添加一条规则。同一插件有多条有效规则时，使用最后一条启用的规则。",
     "type": "template_list",
     "default": [],
     "templates": {
@@ -20,63 +22,68 @@
             "default": true
           },
           "plugin": {
-            "description": "插件名称",
+            "description": "插件 ID 或目录名",
             "type": "string",
             "default": "",
-            "hint": "填写 metadata.yaml 的 name 或插件目录名，例如 astrbot_plugin_media_parser；不要填写显示名。重复插件以最后一条启用规则为准。"
+            "hint": "例如 astrbot_plugin_apidog。插件 ID 可在 metadata.yaml 的 name 一栏找到。"
           },
           "proxy": {
             "description": "代理地址",
             "type": "string",
             "default": "",
-            "hint": "填写 HTTP/HTTPS 代理地址，例如 http://127.0.0.1:7890。允许 URL 用户名密码；暂不支持 SOCKS。规则匹配后会覆盖请求原有的代理设置。"
+            "secret": true,
+            "hint": "例如 http://127.0.0.1:7890。支持 HTTP 和 HTTPS，可带用户名和密码。匹配后覆盖插件原有的代理。"
           },
           "client": {
-            "description": "网络客户端",
+            "description": "适用的网络客户端",
             "type": "string",
             "default": "auto",
             "options": ["auto", "aiohttp", "httpx", "requests"],
             "labels": ["自动", "aiohttp", "httpx", "requests"],
-            "hint": "自动会在实际请求时识别这三种客户端；手动选择只处理指定客户端。识别到的客户端会记录日志。"
+            "hint": "通常选“自动”。指定客户端后，只有通过它发出的请求才使用代理。"
           }
         }
       }
     }
   },
   "enable_subagent_tools": {
-    "description": "让子代理继承内置工具",
+    "description": "为旧版子代理添加内置工具",
     "type": "bool",
     "default": true,
-    "hint": "适用于 AstrBot 4.24.1 至 4.29.x。AstrBot 4.30 请通过专用 Agent 的人格配置工具。"
+    "hint": "仅适用于 AstrBot 4.24.1 至 4.29.x。4.30 请在专用 Agent 的人格中配置工具。"
   },
   "subagent_tool_map": {
-    "description": "按子代理配置内置工具",
+    "description": "子代理与工具",
+    "condition": { "enable_subagent_tools": true },
     "type": "dict",
     "items": {},
     "default": {},
-    "hint": "仅旧版子代理使用。键为子代理名称，值为该子代理要注入的内置工具名（半角逗号分隔字符串）。常用：send_message_to_user，名称写错会记录警告并跳过。示例 {\"search_agent\": \"send_message_to_user\", \"weather\": \"send_message_to_user, get_group_message_history\"}"
+    "hint": "左侧填子代理名，如 weather。右侧填工具名，多个用英文逗号分隔，如 send_message_to_user, get_group_message_history。"
   },
   "enable_display_name_fix": {
-    "description": "规范化插件显示名",
+    "description": "自动补全插件显示名",
     "type": "bool",
     "default": true,
-    "hint": "给未填写 display_name 的插件生成规范名称（去掉 astrbot_plugin_ 前缀、下划线转空格、单词首字母大写）。"
+    "hint": "例如将 astrbot_plugin_weather_api 显示为 Weather API。已有显示名的插件默认保留原名。"
   },
   "display_name_overrides": {
-    "description": "显示名自定义映射",
+    "description": "自定义显示名",
+    "condition": { "enable_display_name_fix": true },
     "type": "dict",
     "items": {},
     "default": {},
-    "hint": "键为插件名，值为显示名；命中就强制覆盖。例如 {\"astrbot_plugin_pixiv_reborn\": \"Pixiv\"}"
+    "hint": "用插件 ID 指定显示名，例如把 astrbot_plugin_apidog 改为接口管理。此处的设置会覆盖已有显示名。"
   },
   "display_name_skip": {
-    "description": "跳过规范化的插件",
+    "description": "保留原名的插件",
+    "condition": { "enable_display_name_fix": true },
     "type": "list",
     "default": [],
-    "hint": "填写的插件名不会被处理。"
+    "hint": "每项填写一个插件 ID。列表内的插件也会跳过上面的自定义显示名。"
   },
   "display_name_uppercase_words": {
-    "description": "保留全大写的单词",
+    "description": "保持大写的缩写",
+    "condition": { "enable_display_name_fix": true },
     "type": "list",
     "default": [
       "ai",
@@ -103,10 +110,11 @@
       "ui",
       "url"
     ],
-    "hint": "这些单词在生成的显示名里保持全大写，例如 cve -> CVE。"
+    "hint": "自动生成显示名时，这些单词会转为大写，例如 cve 显示为 CVE。"
   },
   "display_name_include_reserved": {
     "description": "同时处理 AstrBot 内置插件",
+    "condition": { "enable_display_name_fix": true },
     "type": "bool",
     "default": false,
     "hint": "默认只处理第三方插件。"
